@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crate DNA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=IBM+Plex+Mono:wght@400;500&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+:root {
+  --bg: #0d0b09;
+  --surface: #1a1714;
+  --surface-alt: #231f1a;
+  --gold: #c49a4c;
+  --gold-dim: #8a6d35;
+  --gold-glow: rgba(196,154,76,0.15);
+  --sage: #6b8f71;
+  --rust: #b55a3f;
+  --slate: #5a7b8f;
+  --plum: #8f5a7b;
+  --ochre: #8f7b5a;
+  --text: #f0e8dd;
+  --text-muted: #a89b88;
+  --text-dim: #6a5f52;
+  --mono: 'IBM Plex Mono', monospace;
+  --serif: 'DM Serif Display', serif;
+  --sans: 'DM Sans', sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font-family: var(--sans); overflow: hidden; height: 100vh; width: 100vw; }
+
+/* ── Keyframes ── */
+@keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { 0%,100% { opacity:0.4; } 50% { opacity:1; } }
+
+/* ── Landing ── */
+#landing {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 100vh; padding: 2rem; position: relative; z-index: 10;
+}
+#landing::before {
+  content: ''; position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%,-50%); width: 500px; height: 500px; border-radius: 50%;
+  background: radial-gradient(circle, var(--gold-glow) 0%, transparent 70%); pointer-events: none;
+}
+
+.logo-mark {
+  width: 80px; height: 80px; border-radius: 50%; border: 2px solid var(--gold-dim);
+  position: relative; margin-bottom: 2rem; opacity:0; animation: fadeUp 0.8s ease forwards;
+}
+.logo-mark::before {
+  content:''; position:absolute; top:50%;left:50%; transform:translate(-50%,-50%);
+  width:20px;height:20px; border-radius:50%; background:var(--gold-dim);
+}
+.logo-mark::after {
+  content:''; position:absolute; top:50%;left:50%; transform:translate(-50%,-50%);
+  width:50px;height:50px; border-radius:50%; border:1px solid var(--text-dim);
+}
+
+h1 {
+  font-family: var(--serif); font-size: 3rem; font-weight:400; letter-spacing:-0.02em;
+  margin-bottom:0.5rem; opacity:0; animation: fadeUp 0.8s ease 0.15s forwards;
+}
+.subtitle {
+  font-family: var(--mono); font-size:0.8rem; color:var(--text-muted);
+  text-transform:uppercase; letter-spacing:0.15em; margin-bottom:3rem;
+  opacity:0; animation: fadeUp 0.8s ease 0.3s forwards;
+}
+
+.input-group {
+  display:flex; flex-direction:column; align-items:center; gap:1rem;
+  opacity:0; animation: fadeUp 0.8s ease 0.45s forwards;
+}
+
+.username-row { display:flex; gap:0.5rem; }
+
+.username-row input {
+  background: var(--surface); border:1px solid var(--text-dim); color:var(--text);
+  font-family:var(--mono); font-size:0.9rem; padding:0.75rem 1rem; border-radius:4px;
+  width: 260px; outline:none; transition: border-color 0.3s;
+}
+.username-row input::placeholder { color:var(--text-dim); }
+.username-row input:focus { border-color: var(--gold-dim); }
+
+.btn {
+  background: var(--gold-dim); color: var(--bg); font-family:var(--mono); font-size:0.8rem;
+  font-weight:500; text-transform:uppercase; letter-spacing:0.1em; border:none;
+  padding:0.75rem 1.5rem; border-radius:4px; cursor:pointer; transition: all 0.3s;
+}
+.btn:hover { background: var(--gold); }
+.btn:disabled { opacity:0.4; cursor:default; }
+
+.divider {
+  display:flex; align-items:center; gap:1rem; width:260px; margin:0.5rem 0;
+  font-family:var(--mono); font-size:0.7rem; color:var(--text-dim);
+  text-transform:uppercase; letter-spacing:0.15em;
+}
+.divider::before, .divider::after {
+  content:''; flex:1; height:1px; background:var(--text-dim);
+}
+
+.csv-label {
+  font-family:var(--mono); font-size:0.75rem; color:var(--text-muted);
+  cursor:pointer; padding:0.5rem 1rem; border:1px dashed var(--text-dim);
+  border-radius:4px; transition: all 0.3s;
+}
+.csv-label:hover { border-color:var(--gold-dim); color:var(--gold); }
+#csv-upload { display:none; }
+
+.hint {
+  font-family:var(--mono); font-size:0.65rem; color:var(--text-dim);
+  margin-top:0.5rem; text-align:center; max-width:320px; line-height:1.6;
+}
+.hint a { color:var(--gold-dim); text-decoration:none; }
+.hint a:hover { color:var(--gold); }
+
+.error-msg {
+  font-family:var(--mono); font-size:0.75rem; color:var(--rust);
+  margin-top:0.5rem; display:none;
+}
+
+/* ── Loading ── */
+#loading {
+  display:none; position:fixed; inset:0; z-index:20;
+  flex-direction:column; align-items:center; justify-content:center;
+  background:var(--bg);
+}
+#loading .spinner {
+  width:60px; height:60px; border-radius:50%; border:2px solid var(--text-dim);
+  border-top-color:var(--gold); animation: spin 1s linear infinite; margin-bottom:2rem;
+}
+#loading .load-text {
+  font-family:var(--mono); font-size:0.8rem; color:var(--text-muted);
+  animation: pulse 1.5s ease infinite;
+}
+
+/* ── Main App ── */
+#app { display:none; height:100vh; width:100vw; position:relative; }
+
+#graph-container { width:100%; height:100%; }
+#graph-container svg { width:100%; height:100%; }
+
+/* ── Sidebar ── */
+#sidebar {
+  position:absolute; top:0; right:0; width:340px; height:100vh;
+  background: linear-gradient(135deg, var(--surface) 0%, var(--surface-alt) 100%);
+  border-left:1px solid var(--text-dim); padding:1.5rem;
+  overflow-y:auto; z-index:5;
+  scrollbar-width: thin; scrollbar-color: var(--text-dim) transparent;
+}
+
+.sidebar-header {
+  font-family:var(--serif); font-size:1.4rem; margin-bottom:0.25rem;
+}
+.sidebar-sub {
+  font-family:var(--mono); font-size:0.7rem; color:var(--text-dim);
+  text-transform:uppercase; letter-spacing:0.12em; margin-bottom:1.5rem;
+}
+
+.stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; margin-bottom:1.5rem; }
+.stat-card {
+  background:rgba(0,0,0,0.3); border-radius:6px; padding:0.75rem;
+  border:1px solid rgba(255,255,255,0.03);
+}
+.stat-val { font-family:var(--serif); font-size:1.5rem; color:var(--gold); }
+.stat-label { font-family:var(--mono); font-size:0.6rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.1em; margin-top:0.15rem; }
+
+.section-title {
+  font-family:var(--mono); font-size:0.65rem; color:var(--text-muted);
+  text-transform:uppercase; letter-spacing:0.12em; margin:1.25rem 0 0.5rem;
+  padding-bottom:0.35rem; border-bottom:1px solid var(--text-dim);
+}
+
+.insight-list { list-style:none; }
+.insight-list li {
+  font-size:0.8rem; color:var(--text-muted); padding:0.35rem 0;
+  border-bottom:1px solid rgba(255,255,255,0.02); line-height:1.5;
+}
+.insight-list li strong { color:var(--text); font-weight:500; }
+.insight-list .highlight { color:var(--gold); }
+
+/* ── Legend ── */
+#legend {
+  position:absolute; bottom:1.5rem; left:1.5rem; z-index:5;
+  background:var(--surface); border:1px solid var(--text-dim); border-radius:6px;
+  padding:0.75rem 1rem; display:flex; gap:1.25rem; align-items:center;
+}
+.legend-item { display:flex; align-items:center; gap:0.35rem; }
+.legend-swatch { width:10px; height:10px; border-radius:50%; }
+.legend-label { font-family:var(--mono); font-size:0.6rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.08em; }
+
+.format-legend { display:flex; gap:1rem; align-items:center; margin-left:0.5rem; padding-left:1rem; border-left:1px solid var(--text-dim); }
+.format-item { display:flex; align-items:center; gap:0.3rem; }
+.fmt-icon {
+  width:12px; height:12px; border:1.5px solid rgba(240,232,221,0.5);
+  background: var(--gold-dim);
+}
+.fmt-circle { border-radius:50%; }
+.fmt-square { border-radius:3px; width:14px; height:9px; }
+.fmt-diamond { transform:rotate(45deg) scale(0.7); border-radius:1px; }
+
+/* ── Controls ── */
+#controls {
+  position:absolute; top:1.5rem; left:1.5rem; z-index:5;
+  display:flex; gap:0.5rem;
+}
+.ctrl-btn {
+  background:var(--surface); border:1px solid var(--text-dim); color:var(--text-muted);
+  font-family:var(--mono); font-size:0.65rem; text-transform:uppercase;
+  letter-spacing:0.08em; padding:0.4rem 0.75rem; border-radius:4px; cursor:pointer;
+  transition:all 0.3s;
+}
+.ctrl-btn:hover { border-color:var(--gold-dim); color:var(--gold); }
+.ctrl-btn.active { border-color:var(--gold-dim); color:var(--gold); background:rgba(196,154,76,0.08); }
+
+#conn-controls {
+  position:absolute; top:4rem; left:1.5rem; z-index:5;
+  display:flex; gap:0.5rem; align-items:center;
+}
+.conn-label {
+  font-family:var(--mono); font-size:0.6rem; color:var(--text-dim);
+  text-transform:uppercase; letter-spacing:0.08em; margin-right:0.25rem;
+}
+
+/* ── Tooltip ── */
+#tooltip {
+  position:absolute; pointer-events:none; z-index:30;
+  background: linear-gradient(135deg, var(--surface) 0%, var(--surface-alt) 100%);
+  border:1px solid var(--gold-dim); border-radius:6px;
+  padding:0.8rem 1rem; display:none; width:280px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+  top: 6.5rem; left: 1.5rem;
+}
+#tooltip .tt-name { font-family:var(--serif); font-size:1.05rem; margin-bottom:0.3rem; }
+#tooltip .tt-meta { font-family:var(--mono); font-size:0.7rem; color:var(--text-muted); line-height:1.7; white-space:pre-line; }
+#tooltip .tt-connections { margin-top:0.5rem; padding-top:0.5rem; border-top:1px solid var(--text-dim); }
+#tooltip .tt-conn-item { font-family:var(--mono); font-size:0.65rem; color:var(--text-muted); line-height:1.8; }
+#tooltip .tt-conn-item .conn-name { color:var(--text); }
+#tooltip .tt-conn-item .conn-reason { color:var(--gold); }
+</style>
+</head>
+<body>
+
+<!-- Landing -->
+<div id="landing">
+  <div class="logo-mark"></div>
+  <h1>Crate DNA</h1>
+  <p class="subtitle">Map your collection genome</p>
+  <div class="input-group">
+    <div class="username-row">
+      <input type="text" id="username" placeholder="Discogs username" spellcheck="false" autocomplete="off">
+      <button class="btn" id="fetch-btn" onclick="fetchCollection()">Map It</button>
+    </div>
+    <div class="divider"><span>or</span></div>
+    <label class="csv-label" for="csv-upload">Upload collection CSV</label>
+    <input type="file" id="csv-upload" accept=".csv" onchange="handleCSV(event)">
+    <p class="hint">Export your collection from Discogs:<br>
+      <a href="https://www.discogs.com/users/export" target="_blank">discogs.com/users/export</a> &rarr; choose CSV
+    </p>
+    <p class="error-msg" id="error-msg"></p>
+  </div>
+</div>
+
+<!-- Loading -->
+<div id="loading">
+  <div class="spinner"></div>
+  <div class="load-text">Digging through crates...</div>
+</div>
+
+<!-- Main App -->
+<div id="app">
+  <div id="graph-container"></div>
+  <div id="sidebar">
+    <div class="sidebar-header">Your DNA</div>
+    <div class="sidebar-sub" id="collection-owner">Collection</div>
+    <div class="stat-grid" id="stat-grid"></div>
+    <div class="section-title">Hidden Threads</div>
+    <ul class="insight-list" id="insights"></ul>
+    <div class="section-title">Top Connectors</div>
+    <ul class="insight-list" id="connectors"></ul>
+    <div class="section-title">Format Breakdown</div>
+    <ul class="insight-list" id="formats-list"></ul>
+    <div class="section-title">Decade Spread</div>
+    <ul class="insight-list" id="decades-list"></ul>
+  </div>
+  <div id="controls">
+    <button class="ctrl-btn active" data-view="artist" onclick="setView('artist')">Artists</button>
+    <button class="ctrl-btn" data-view="label" onclick="setView('label')">Labels</button>
+    <button class="ctrl-btn" id="btn-reset" onclick="resetZoom()">Reset</button>
+  </div>
+  <div id="conn-controls">
+    <span class="conn-label">Linked by:</span>
+    <button class="ctrl-btn conn-btn active" data-conn="label" onclick="setConnType('label')">Label</button>
+    <button class="ctrl-btn conn-btn" data-conn="style" onclick="setConnType('style')">Style</button>
+    <button class="ctrl-btn conn-btn" data-conn="genre" onclick="setConnType('genre')">Genre</button>
+    <button class="ctrl-btn conn-btn" data-conn="both" onclick="setConnType('both')">All</button>
+  </div>
+  <div id="legend"></div>
+  <div id="tooltip">
+    <div class="tt-name"></div>
+    <div class="tt-meta"></div>
+    <div class="tt-connections"></div>
+  </div>
+</div>
+
+<script>
+// ── State ──
+let collectionData = [];
+let simulation, svg, g, zoom;
+let currentView = 'artist';
+let currentConnType = 'label';
+let currentGraphData = null;
+const GENRE_COLOURS = {
+  'Electronic': '#c49a4c',
+  'Hip Hop': '#b55a3f',
+  'Rock': '#5a7b8f',
+  'Jazz': '#6b8f71',
+  'Funk / Soul': '#8f5a7b',
+  'Pop': '#8f7b5a',
+  'Classical': '#5a8f8f',
+  'Reggae': '#7b8f5a',
+  'Latin': '#8f6b5a',
+  'Blues': '#5a5a8f',
+  'Folk, World, & Country': '#6b7b5a',
+  'Stage & Screen': '#7b5a6b',
+  'Non-Music': '#5a6b7b',
+};
+const DEFAULT_COLOUR = '#6a6050';
+
+const FORMAT_SHAPES = {
+  'Vinyl': 'circle',
+  'Cassette': 'square',
+  'CD': 'diamond',
+  'Other': 'triangle',
+};
+
+function classifyFormat(fmt) {
+  if (!fmt) return 'Other';
+  const f = fmt.toLowerCase();
+  if (f.includes('vinyl') || f.includes('lp') || f.includes('7"') || f.includes('10"') || f.includes('12"')) return 'Vinyl';
+  if (f.includes('cassette') || f.includes('tape')) return 'Cassette';
+  if (f.includes('cd') || f.includes('compact disc')) return 'CD';
+  return 'Other';
+}
+
+function getGenreColour(genres) {
+  if (!genres || !genres.length) return DEFAULT_COLOUR;
+  for (const g of genres) {
+    if (GENRE_COLOURS[g]) return GENRE_COLOURS[g];
+  }
+  return DEFAULT_COLOUR;
+}
+
+// Hub-and-spoke: connect each artist to top artists in shared genre
+function buildGenreConnections(artistMap, connections) {
+  const genreArtists = new Map();
+  for (const [name, artist] of artistMap) {
+    const genres = [...new Set(artist.releases.flatMap(r => r.genres))];
+    for (const ge of genres) {
+      if (!genreArtists.has(ge)) genreArtists.set(ge, []);
+      genreArtists.get(ge).push({ name, count: artist.releases.length });
+    }
+  }
+  for (const [genre, members] of genreArtists) {
+    if (members.length < 2) continue;
+    members.sort((a, b) => b.count - a.count);
+    const hubCount = Math.min(3, Math.max(1, Math.ceil(members.length * 0.05)));
+    const hubs = members.slice(0, hubCount);
+    const hubNames = new Set(hubs.map(h => h.name));
+    // Each non-hub connects to just the top hub (not all hubs)
+    for (const member of members) {
+      if (hubNames.has(member.name)) continue;
+      connections.push({ source: member.name, target: hubs[0].name, connType: 'genre', reason: `Genre: ${genre}` });
+    }
+    // Connect hubs to each other
+    for (let i = 0; i < hubs.length; i++) {
+      for (let j = i + 1; j < hubs.length; j++) {
+        connections.push({ source: hubs[i].name, target: hubs[j].name, connType: 'genre', reason: `Genre: ${genre}` });
+      }
+    }
+  }
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-msg');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function showLoading(msg) {
+  document.getElementById('landing').style.display = 'none';
+  const ld = document.getElementById('loading');
+  ld.style.display = 'flex';
+  if (msg) ld.querySelector('.load-text').textContent = msg;
+}
+
+function showApp() {
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+}
+
+// ── Discogs API fetch ──
+async function fetchCollection() {
+  const username = document.getElementById('username').value.trim();
+  if (!username) { showError('Enter a Discogs username'); return; }
+
+  document.getElementById('fetch-btn').disabled = true;
+  showLoading('Digging through crates...');
+
+  try {
+    let page = 1;
+    let items = [];
+    let totalPages = 1;
+
+    while (page <= totalPages && page <= 10) {
+      showLoading(`Pulling page ${page}${totalPages > 1 ? ' of ' + Math.min(totalPages, 10) : ''}...`);
+      const url = `https://api.discogs.com/users/${encodeURIComponent(username)}/collection/folders/0/releases?page=${page}&per_page=100&sort=artist&sort_order=asc`;
+      const resp = await fetch(url, {
+        headers: { 'User-Agent': 'CrateDNA/1.0' }
+      });
+
+      if (!resp.ok) {
+        if (resp.status === 404) throw new Error('Username not found');
+        if (resp.status === 429) {
+          showLoading('Rate limited, waiting...');
+          await new Promise(r => setTimeout(r, 2000));
+          continue;
+        }
+        throw new Error(`API error: ${resp.status}`);
+      }
+
+      const data = await resp.json();
+      totalPages = data.pagination?.pages || 1;
+      const releases = data.releases || [];
+
+      for (const r of releases) {
+        const info = r.basic_information || {};
+        items.push({
+          id: info.id,
+          title: info.title || 'Unknown',
+          artist: (info.artists || []).map(a => a.name?.replace(/\s*\(\d+\)$/, '') || 'Unknown').join(', '),
+          artists: (info.artists || []).map(a => ({ name: a.name?.replace(/\s*\(\d+\)$/, '') || 'Unknown', id: a.id })),
+          label: (info.labels || []).map(l => l.name || 'Unknown'),
+          year: info.year || 0,
+          genres: info.genres || [],
+          styles: info.styles || [],
+          format: (info.formats || []).map(f => f.name).join(', '),
+        });
+      }
+
+      page++;
+      if (page <= totalPages) await new Promise(r => setTimeout(r, 1100));
+    }
+
+    if (items.length === 0) throw new Error('Collection is empty or private');
+
+    collectionData = items;
+    processAndRender(username);
+  } catch (err) {
+    document.getElementById('landing').style.display = 'flex';
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('fetch-btn').disabled = false;
+    showError(err.message);
+  }
+}
+
+// ── CSV parsing ──
+function handleCSV(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  showLoading('Parsing CSV...');
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const text = e.target.result;
+      const rows = parseCSV(text);
+      if (rows.length < 2) throw new Error('CSV appears empty');
+
+      const headers = rows[0].map(h => h.toLowerCase().trim());
+      const artistIdx = headers.findIndex(h => h.includes('artist'));
+      const titleIdx = headers.findIndex(h => h.includes('title') || h.includes('release'));
+      const labelIdx = headers.findIndex(h => h.includes('label'));
+      const yearIdx = headers.findIndex(h => h.includes('year') || h.includes('released'));
+      const genreIdx = headers.findIndex(h => h.includes('genre'));
+      const styleIdx = headers.findIndex(h => h.includes('style'));
+      const formatIdx = headers.findIndex(h => h.includes('format'));
+
+      const items = [];
+      for (let i = 1; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row || row.length < 2) continue;
+        const artist = artistIdx >= 0 ? row[artistIdx]?.trim() : 'Unknown';
+        items.push({
+          id: i,
+          title: titleIdx >= 0 ? row[titleIdx]?.trim() : 'Unknown',
+          artist: artist,
+          artists: [{ name: artist, id: i }],
+          label: labelIdx >= 0 ? (row[labelIdx] || '').split(',').map(s => s.trim()).filter(Boolean) : [],
+          year: yearIdx >= 0 ? parseInt(row[yearIdx]) || 0 : 0,
+          genres: genreIdx >= 0 ? (row[genreIdx] || '').split(',').map(s => s.trim()).filter(Boolean) : [],
+          styles: styleIdx >= 0 ? (row[styleIdx] || '').split(',').map(s => s.trim()).filter(Boolean) : [],
+          format: formatIdx >= 0 ? row[formatIdx]?.trim() || '' : '',
+        });
+      }
+
+      if (items.length === 0) throw new Error('No releases found in CSV');
+      collectionData = items;
+      processAndRender('Your Collection');
+    } catch(err) {
+      document.getElementById('landing').style.display = 'flex';
+      document.getElementById('loading').style.display = 'none';
+      showError(err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+function parseCSV(text) {
+  const rows = [];
+  let current = [];
+  let cell = '';
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"' && text[i+1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') { inQuotes = false; }
+      else { cell += ch; }
+    } else {
+      if (ch === '"') { inQuotes = true; }
+      else if (ch === ',') { current.push(cell); cell = ''; }
+      else if (ch === '\n' || (ch === '\r' && text[i+1] === '\n')) {
+        current.push(cell); cell = ''; rows.push(current); current = [];
+        if (ch === '\r') i++;
+      } else { cell += ch; }
+    }
+  }
+  if (cell || current.length) { current.push(cell); rows.push(current); }
+  return rows;
+}
+
+// ── Process & Render ──
+function processAndRender(owner) {
+  showLoading('Building genome...');
+
+  const data = collectionData;
+  const artistMap = new Map();
+  const labelMap = new Map();
+  const connections = [];
+  const formatCounts = {};
+  const decadeCounts = {};
+
+  // Build artist and label maps
+  const ARTIST_BLOCKLIST = new Set(['various', 'various artists', 'va', 'unknown artist', 'unknown']);
+  function isBlockedArtist(name) {
+    return ARTIST_BLOCKLIST.has(name.toLowerCase().trim());
+  }
+
+  for (const release of data) {
+    const fmt = classifyFormat(release.format);
+    formatCounts[fmt] = (formatCounts[fmt] || 0) + 1;
+
+    if (release.year > 0) {
+      const decade = Math.floor(release.year / 10) * 10 + 's';
+      decadeCounts[decade] = (decadeCounts[decade] || 0) + 1;
+    }
+
+    for (const a of release.artists) {
+      const key = a.name;
+      if (isBlockedArtist(key)) continue;
+      if (!artistMap.has(key)) {
+        artistMap.set(key, { name: key, releases: [], genres: [], labels: new Set(), formats: new Set() });
+      }
+      const entry = artistMap.get(key);
+      entry.releases.push(release);
+      entry.genres.push(...release.genres);
+      entry.formats.add(fmt);
+      release.label.forEach(l => entry.labels.add(l));
+    }
+
+    for (const l of release.label) {
+      if (!labelMap.has(l)) {
+        labelMap.set(l, { name: l, releases: [], artists: new Set() });
+      }
+      const entry = labelMap.get(l);
+      entry.releases.push(release);
+      release.artists.forEach(a => { if (!isBlockedArtist(a.name)) entry.artists.add(a.name); });
+    }
+
+    // Artist-to-artist connections via collaboration on same release
+    const realArtists = release.artists.filter(a => !isBlockedArtist(a.name));
+    if (realArtists.length > 1) {
+      for (let i = 0; i < realArtists.length; i++) {
+        for (let j = i + 1; j < realArtists.length; j++) {
+          connections.push({ source: realArtists[i].name, target: realArtists[j].name, connType: 'label', reason: `Collab: "${release.title}"` });
+        }
+      }
+    }
+  }
+
+  // Shared label connections
+  for (const [, lbl] of labelMap) {
+    const artists = [...lbl.artists];
+    if (artists.length > 1 && artists.length <= 30) {
+      for (let i = 0; i < Math.min(artists.length, 8); i++) {
+        for (let j = i + 1; j < Math.min(artists.length, 8); j++) {
+          connections.push({ source: artists[i], target: artists[j], connType: 'label', reason: `Label: ${lbl.name}` });
+        }
+      }
+    }
+  }
+
+  // Shared style connections
+  const styleArtists = new Map();
+  for (const [name, artist] of artistMap) {
+    const styles = [...new Set(artist.releases.flatMap(r => r.styles))];
+    for (const s of styles) {
+      if (!styleArtists.has(s)) styleArtists.set(s, new Set());
+      styleArtists.get(s).add(name);
+    }
+  }
+  for (const [style, artists] of styleArtists) {
+    const arr = [...artists];
+    if (arr.length > 1 && arr.length <= 40) {
+      for (let i = 0; i < Math.min(arr.length, 10); i++) {
+        for (let j = i + 1; j < Math.min(arr.length, 10); j++) {
+          connections.push({ source: arr[i], target: arr[j], connType: 'style', reason: `Style: ${style}` });
+        }
+      }
+    }
+  }
+
+  // Shared genre connections (hub-and-spoke)
+  buildGenreConnections(artistMap, connections);
+
+  // Dedupe connections, accumulate reasons, track connTypes
+  const connKey = c => [c.source, c.target].sort().join('|||') + '|||' + c.connType;
+  const connMap = new Map();
+  for (const c of connections) {
+    const k = connKey(c);
+    if (!connMap.has(k)) connMap.set(k, { source: c.source, target: c.target, connType: c.connType, weight: 1, reasons: new Set([c.reason]) });
+    else {
+      const existing = connMap.get(k);
+      existing.weight++;
+      existing.reasons.add(c.reason);
+    }
+  }
+
+  // Build graph data
+  const graphData = {
+    artists: artistMap,
+    labels: labelMap,
+    connections: [...connMap.values()].map(c => ({ ...c, reasons: [...c.reasons] })),
+    stats: {
+      releases: data.length,
+      artists: artistMap.size,
+      labels: labelMap.size,
+      formats: formatCounts,
+      decades: decadeCounts,
+      owner: owner,
+    }
+  };
+
+  setTimeout(() => {
+    currentGraphData = graphData;
+    showApp();
+    renderGraph(graphData);
+    renderSidebar(graphData);
+  }, 300);
+}
+
+// ── Render Sidebar ──
+function renderSidebar(data) {
+  document.getElementById('collection-owner').textContent = data.stats.owner;
+
+  // Stats
+  const grid = document.getElementById('stat-grid');
+  grid.innerHTML = `
+    <div class="stat-card"><div class="stat-val">${data.stats.releases}</div><div class="stat-label">Releases</div></div>
+    <div class="stat-card"><div class="stat-val">${data.stats.artists}</div><div class="stat-label">Artists</div></div>
+    <div class="stat-card"><div class="stat-val">${data.stats.labels}</div><div class="stat-label">Labels</div></div>
+    <div class="stat-card"><div class="stat-val">${data.connections.length}</div><div class="stat-label">Connections</div></div>
+  `;
+
+  // Insights
+  const insights = document.getElementById('insights');
+  const insightItems = generateInsights(data);
+  insights.innerHTML = insightItems.map(i => `<li>${i}</li>`).join('');
+
+  // Connectors
+  const connectors = document.getElementById('connectors');
+  const sorted = [...data.artists.values()].sort((a, b) => b.labels.size - a.labels.size).slice(0, 8);
+  connectors.innerHTML = sorted.map(a =>
+    `<li><strong>${a.name}</strong> <span class="highlight">${a.releases.length} releases</span> across ${a.labels.size} label${a.labels.size !== 1 ? 's' : ''}</li>`
+  ).join('');
+
+  // Formats
+  const fl = document.getElementById('formats-list');
+  const fmtSorted = Object.entries(data.stats.formats).sort((a, b) => b[1] - a[1]);
+  fl.innerHTML = fmtSorted.map(([f, c]) =>
+    `<li><strong>${f}</strong>: <span class="highlight">${c}</span> (${(c/data.stats.releases*100).toFixed(0)}%)</li>`
+  ).join('');
+
+  // Decades
+  const dl = document.getElementById('decades-list');
+  const decSorted = Object.entries(data.stats.decades).sort((a, b) => a[0].localeCompare(b[0]));
+  dl.innerHTML = decSorted.map(([d, c]) =>
+    `<li><strong>${d}</strong>: <span class="highlight">${c}</span></li>`
+  ).join('');
+}
+
+function generateInsights(data) {
+  const insights = [];
+  const artists = [...data.artists.values()];
+  const labels = [...data.labels.values()];
+
+  // Most collected artist
+  const topArtist = artists.sort((a, b) => b.releases.length - a.releases.length)[0];
+  if (topArtist) {
+    insights.push(`Your collection orbits around <strong>${topArtist.name}</strong> (${topArtist.releases.length} releases)`);
+  }
+
+  // Dominant genre
+  const genreCounts = {};
+  for (const a of artists) { for (const g of a.genres) { genreCounts[g] = (genreCounts[g] || 0) + 1; } }
+  const topGenre = Object.entries(genreCounts).sort((a, b) => b[1] - a[1])[0];
+  if (topGenre) {
+    insights.push(`<strong>${topGenre[0]}</strong> runs through ${topGenre[1]} genre tags. It's in your blood.`);
+  }
+
+  // Most prolific label
+  const topLabel = labels.sort((a, b) => b.releases.length - a.releases.length)[0];
+  if (topLabel) {
+    insights.push(`<strong>${topLabel.name}</strong> is your most collected label (${topLabel.releases.length} releases)`);
+  }
+
+  // Style clusters
+  const styleCounts = {};
+  for (const r of collectionData) { for (const s of r.styles) { styleCounts[s] = (styleCounts[s] || 0) + 1; } }
+  const topStyles = Object.entries(styleCounts).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  if (topStyles.length) {
+    insights.push(`Your style fingerprint: <strong>${topStyles.map(s => s[0]).join('</strong>, <strong>')}</strong>`);
+  }
+
+  // Year range
+  const years = collectionData.map(r => r.year).filter(y => y > 0);
+  if (years.length) {
+    const minY = Math.min(...years);
+    const maxY = Math.max(...years);
+    insights.push(`Your collection spans <strong>${maxY - minY} years</strong> (${minY} to ${maxY})`);
+  }
+
+  // Artists on multiple labels
+  const multiLabel = artists.filter(a => a.labels.size >= 3).sort((a, b) => b.labels.size - a.labels.size);
+  if (multiLabel.length > 0) {
+    const a = multiLabel[0];
+    insights.push(`<strong>${a.name}</strong> appears on <strong>${a.labels.size} different labels</strong> in your crates`);
+  }
+
+  return insights;
+}
+
+// ── Graph Rendering (D3) ──
+function renderGraph(data) {
+  const container = document.getElementById('graph-container');
+  const W = container.clientWidth;
+  const H = container.clientHeight;
+
+  d3.select('#graph-container').selectAll('*').remove();
+
+  svg = d3.select('#graph-container')
+    .append('svg')
+    .attr('width', W)
+    .attr('height', H);
+
+  // Background grain
+  const defs = svg.append('defs');
+  const filter = defs.append('filter').attr('id', 'grain');
+  filter.append('feTurbulence').attr('type', 'fractalNoise').attr('baseFrequency', 0.65).attr('numOctaves', 3);
+  filter.append('feColorMatrix').attr('type', 'saturate').attr('values', 0);
+  filter.append('feComponentTransfer')
+    .append('feFuncA').attr('type', 'linear').attr('slope', 0.03);
+  filter.append('feBlend').attr('in', 'SourceGraphic').attr('mode', 'multiply');
+
+  svg.append('rect').attr('width', W).attr('height', H).attr('fill', 'var(--bg)');
+  svg.append('rect').attr('width', W).attr('height', H).attr('filter', 'url(#grain)').attr('opacity', 0.5);
+
+  g = svg.append('g');
+
+  zoom = d3.zoom()
+    .scaleExtent([0.2, 5])
+    .on('zoom', (event) => g.attr('transform', event.transform));
+  svg.call(zoom);
+
+  buildView(data, currentView, W, H);
+  buildLegend(data);
+}
+
+function buildView(data, view, W, H) {
+  g.selectAll('*').remove();
+
+  let nodes = [];
+  let links = [];
+
+  if (view === 'artist') {
+    const artists = [...data.artists.values()]
+      .sort((a, b) => b.releases.length - a.releases.length)
+      .slice(0, 120);
+    const artistNames = new Set(artists.map(a => a.name));
+
+    nodes = artists.map(a => ({
+      id: a.name,
+      type: 'artist',
+      size: Math.max(4, Math.min(25, a.releases.length * 3)),
+      colour: getGenreColour(a.genres),
+      releases: a.releases.length,
+      genres: [...new Set(a.genres)].slice(0, 3),
+      labels: [...a.labels].slice(0, 5),
+      formats: [...a.formats],
+    }));
+
+    links = data.connections
+      .filter(c => {
+        if (!artistNames.has(c.source) || !artistNames.has(c.target)) return false;
+        if (currentConnType === 'both') return true;
+        return c.connType === currentConnType;
+      })
+      .map(c => ({ source: c.source, target: c.target, weight: c.weight, reasons: c.reasons || [], connType: c.connType }));
+
+  } else if (view === 'label') {
+    const labels = [...data.labels.values()]
+      .sort((a, b) => b.releases.length - a.releases.length)
+      .slice(0, 80);
+
+    nodes = labels.map(l => ({
+      id: l.name,
+      type: 'label',
+      size: Math.max(5, Math.min(30, l.releases.length * 3)),
+      colour: 'var(--gold)',
+      releases: l.releases.length,
+      artistCount: l.artists.size,
+    }));
+
+    // Label connections via shared artists
+    const labelNames = new Set(labels.map(l => l.name));
+    const labelLinks = new Map();
+    for (const a of data.artists.values()) {
+      const al = [...a.labels].filter(l => labelNames.has(l));
+      for (let i = 0; i < al.length; i++) {
+        for (let j = i + 1; j < al.length; j++) {
+          const k = [al[i], al[j]].sort().join('|||');
+          labelLinks.set(k, (labelLinks.get(k) || 0) + 1);
+        }
+      }
+    }
+    links = [...labelLinks.entries()].map(([k, w]) => {
+      const [s, t] = k.split('|||');
+      return { source: s, target: t, weight: w };
+    });
+
+  }
+
+  if (nodes.length === 0) return;
+
+  // Simulation
+  if (simulation) simulation.stop();
+
+  const SIDEBAR_W = 340;
+  const cx = (W - SIDEBAR_W) / 2;
+  const cy = H / 2;
+
+  // Scale forces based on graph density
+  const density = links.length / Math.max(1, nodes.length);
+  const chargeStrength = density > 5 ? (d => -d.size * 20) : density > 2 ? (d => -d.size * 12) : (d => -d.size * 8);
+  const linkDist = density > 5 ? 120 : density > 2 ? 100 : 80;
+
+  simulation = d3.forceSimulation(nodes)
+    .alphaDecay(0.05)
+    .velocityDecay(0.4)
+    .force('link', d3.forceLink(links).id(d => d.id).distance(d => linkDist / (d.weight || 1)).strength(d => Math.min(0.2, (d.weight || 1) * 0.03)))
+    .force('charge', d3.forceManyBody().strength(chargeStrength))
+    .force('center', d3.forceCenter(cx, cy))
+    .force('collision', d3.forceCollide().radius(d => d.size + 5))
+    .force('x', d3.forceX(cx).strength(0.04))
+    .force('y', d3.forceY(cy).strength(0.04));
+
+  // Links
+  const linkColour = d => d.connType === 'style' ? '#6b8f71' : d.connType === 'genre' ? '#5a7b8f' : '#8a7d6a';
+  const linkDash = d => d.connType === 'style' ? '4,3' : d.connType === 'genre' ? '2,2' : 'none';
+  const link = g.append('g')
+    .selectAll('line')
+    .data(links)
+    .enter().append('line')
+    .attr('stroke', linkColour)
+    .attr('stroke-opacity', d => {
+      const base = d.connType === 'genre' ? 0.1 : 0.2;
+      const scale = d.connType === 'genre' ? 0.05 : 0.1;
+      return Math.min(0.6, base + d.weight * scale);
+    })
+    .attr('stroke-width', d => Math.min(2.5, 0.5 + d.weight * 0.5))
+    .attr('stroke-dasharray', linkDash);
+
+  // Nodes
+  const node = g.append('g')
+    .selectAll('g')
+    .data(nodes)
+    .enter().append('g')
+    .attr('cursor', 'pointer')
+    .call(d3.drag()
+      .on('start', (event, d) => {
+        if (!event.active) simulation.alphaTarget(0.3).restart();
+        d.fx = d.x; d.fy = d.y;
+      })
+      .on('drag', (event, d) => { d.fx = event.x; d.fy = event.y; })
+      .on('end', (event, d) => {
+        if (!event.active) simulation.alphaTarget(0);
+        d.fx = null; d.fy = null;
+      })
+    );
+
+  // Draw shapes based on format
+  node.each(function(d) {
+    const el = d3.select(this);
+    const mainFormat = d.formats ? d.formats[0] : null;
+    const strokeCol = 'rgba(240,232,221,0.5)';
+
+    if (d.type === 'format-hub') {
+      el.append('circle').attr('r', d.size).attr('fill', d.colour).attr('opacity', 0.3)
+        .attr('stroke', d.colour).attr('stroke-width', 2);
+      el.append('text').text(d.id)
+        .attr('text-anchor', 'middle').attr('dy', d.size + 14)
+        .attr('fill', 'var(--text)').attr('font-family', 'var(--mono)')
+        .attr('font-size', '11px').attr('font-weight', '500');
+    } else if (d.type === 'genre-node') {
+      el.append('circle').attr('r', d.size).attr('fill', d.colour).attr('opacity', 0.7)
+        .attr('stroke', d.colour).attr('stroke-width', 1).attr('stroke-opacity', 0.5);
+    } else if (mainFormat === 'Cassette') {
+      // Rounded rectangle for cassettes
+      el.append('rect')
+        .attr('x', -d.size).attr('y', -d.size * 0.6)
+        .attr('width', d.size * 2).attr('height', d.size * 1.2)
+        .attr('rx', 3).attr('ry', 3)
+        .attr('fill', d.colour).attr('opacity', 0.85)
+        .attr('stroke', strokeCol).attr('stroke-width', 1.5);
+      // Inner reels hint for larger cassette nodes
+      if (d.size > 8) {
+        el.append('circle').attr('cx', -d.size * 0.4).attr('cy', 0).attr('r', d.size * 0.2)
+          .attr('fill', 'none').attr('stroke', 'rgba(0,0,0,0.3)').attr('stroke-width', 1);
+        el.append('circle').attr('cx', d.size * 0.4).attr('cy', 0).attr('r', d.size * 0.2)
+          .attr('fill', 'none').attr('stroke', 'rgba(0,0,0,0.3)').attr('stroke-width', 1);
+      }
+    } else if (mainFormat === 'CD') {
+      // Diamond for CDs
+      const s = d.size * 0.95;
+      el.append('polygon')
+        .attr('points', `0,${-s} ${s},0 0,${s} ${-s},0`)
+        .attr('fill', d.colour).attr('opacity', 0.85)
+        .attr('stroke', strokeCol).attr('stroke-width', 1.5);
+    } else {
+      // Circle for vinyl (with centre dot)
+      el.append('circle').attr('r', d.size).attr('fill', d.colour).attr('opacity', 0.85)
+        .attr('stroke', strokeCol).attr('stroke-width', 1.5);
+      if (d.size > 6) {
+        el.append('circle').attr('r', Math.max(1.5, d.size * 0.15))
+          .attr('fill', 'rgba(0,0,0,0.4)');
+      }
+    }
+
+    // Glow for bigger nodes
+    if (d.size > 10) {
+      el.insert('circle', ':first-child')
+        .attr('r', d.size * 1.6).attr('fill', d.colour).attr('opacity', 0.1);
+    }
+  });
+
+  // Labels for all nodes
+  node.filter(d => d.type !== 'format-hub')
+    .append('text')
+    .text(d => d.label || d.id)
+    .attr('text-anchor', 'middle')
+    .attr('dy', d => d.size + 12)
+    .attr('fill', 'var(--text)')
+    .attr('font-family', 'var(--mono)')
+    .attr('font-size', d => d.size > 8 ? '9px' : '7.5px')
+    .attr('letter-spacing', '0.05em')
+    .attr('opacity', d => d.size > 8 ? 0.9 : 0.65);
+
+  // Hover: highlight network
+  const tooltip = document.getElementById('tooltip');
+
+  // Build adjacency and reasons lookup from current links
+  const neighbors = new Map();
+  const reasonsLookup = new Map();
+  links.forEach(l => {
+    const sId = typeof l.source === 'object' ? l.source.id : l.source;
+    const tId = typeof l.target === 'object' ? l.target.id : l.target;
+    if (!neighbors.has(sId)) neighbors.set(sId, new Set());
+    if (!neighbors.has(tId)) neighbors.set(tId, new Set());
+    neighbors.get(sId).add(tId);
+    neighbors.get(tId).add(sId);
+    const key = [sId, tId].sort().join('|||');
+    reasonsLookup.set(key, l.reasons || []);
+  });
+
+  node.on('mouseover', (event, d) => {
+    const hId = d.id;
+    const connectedIds = neighbors.get(hId) || new Set();
+
+    // Dim everything
+    node.transition().duration(150)
+      .style('opacity', n => (n.id === hId || connectedIds.has(n.id)) ? 1 : 0.08);
+    link.transition().duration(150)
+      .attr('stroke-opacity', l => {
+        const sId = typeof l.source === 'object' ? l.source.id : l.source;
+        const tId = typeof l.target === 'object' ? l.target.id : l.target;
+        return (sId === hId || tId === hId) ? 0.8 : 0.02;
+      })
+      .attr('stroke', l => {
+        const sId = typeof l.source === 'object' ? l.source.id : l.source;
+        const tId = typeof l.target === 'object' ? l.target.id : l.target;
+        return (sId === hId || tId === hId) ? '#c49a4c' : '#8a7d6a';
+      })
+      .attr('stroke-width', l => {
+        const sId = typeof l.source === 'object' ? l.source.id : l.source;
+        const tId = typeof l.target === 'object' ? l.target.id : l.target;
+        return (sId === hId || tId === hId) ? 2 : 0.5;
+      });
+
+    // Build tooltip (fixed position, not following mouse)
+    tooltip.style.display = 'block';
+    tooltip.querySelector('.tt-name').textContent = d.label || d.id;
+
+    let meta = `${d.releases} release${d.releases !== 1 ? 's' : ''}`;
+    if (d.genres?.length) meta += `\n${d.genres.join(', ')}`;
+    if (d.formats?.length) meta += `\n${d.formats.join(', ')}`;
+    tooltip.querySelector('.tt-meta').textContent = meta;
+
+    // Build connections list with reasons
+    const connDiv = tooltip.querySelector('.tt-connections');
+    if (connectedIds.size > 0 && (view === 'artist' || view === 'label')) {
+      const connList = [...connectedIds].slice(0, 8);
+      let html = '';
+      connList.forEach(cId => {
+        const key = [hId, cId].sort().join('|||');
+        const reasons = reasonsLookup.get(key) || [];
+        const reasonStr = reasons.slice(0, 3).join(', ');
+        html += `<div class="tt-conn-item">→ <span class="conn-name">${cId}</span>${reasonStr ? ` <span class="conn-reason">${reasonStr}</span>` : ''}</div>`;
+      });
+      if (connectedIds.size > 8) {
+        html += `<div class="tt-conn-item" style="color:var(--text-dim)">+ ${connectedIds.size - 8} more</div>`;
+      }
+      connDiv.innerHTML = html;
+    } else {
+      connDiv.innerHTML = '';
+    }
+  })
+  .on('mouseout', () => {
+    tooltip.style.display = 'none';
+    node.transition().duration(200).style('opacity', 1);
+    link.transition().duration(200)
+      .attr('stroke-opacity', l => {
+        const base = l.connType === 'genre' ? 0.1 : 0.2;
+        const scale = l.connType === 'genre' ? 0.05 : 0.1;
+        return Math.min(0.6, base + (l.weight || 1) * scale);
+      })
+      .attr('stroke', l => l.connType === 'style' ? '#6b8f71' : l.connType === 'genre' ? '#5a7b8f' : '#8a7d6a')
+      .attr('stroke-width', l => Math.min(2.5, 0.5 + (l.weight || 1) * 0.5))
+      .attr('stroke-dasharray', l => l.connType === 'style' ? '4,3' : l.connType === 'genre' ? '2,2' : 'none');
+  });
+
+  // Tick
+  simulation.on('tick', () => {
+    link.attr('x1', d => d.source.x).attr('y1', d => d.source.y)
+        .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+    node.attr('transform', d => `translate(${d.x},${d.y})`);
+  });
+}
+
+function buildLegend(data) {
+  const legend = document.getElementById('legend');
+
+  // Genre colours from actual data
+  const usedGenres = new Set();
+  for (const r of collectionData) r.genres.forEach(g => usedGenres.add(g));
+  const genreItems = [...usedGenres]
+    .filter(g => GENRE_COLOURS[g])
+    .slice(0, 6)
+    .map(g => `<div class="legend-item"><div class="legend-swatch" style="background:${GENRE_COLOURS[g]}"></div><span class="legend-label">${g}</span></div>`)
+    .join('');
+
+  const formatItems = `
+    <div class="format-legend">
+      <div class="format-item"><div class="fmt-icon fmt-circle"></div><span class="legend-label">Vinyl</span></div>
+      <div class="format-item"><div class="fmt-icon fmt-square"></div><span class="legend-label">Cassette</span></div>
+      <div class="format-item"><div class="fmt-icon fmt-diamond"></div><span class="legend-label">CD</span></div>
+    </div>
+    <div class="format-legend">
+      <div class="format-item"><svg width="20" height="6"><line x1="0" y1="3" x2="20" y2="3" stroke="#8a7d6a" stroke-width="2"/></svg><span class="legend-label">Label link</span></div>
+      <div class="format-item"><svg width="20" height="6"><line x1="0" y1="3" x2="20" y2="3" stroke="#6b8f71" stroke-width="2" stroke-dasharray="4,3"/></svg><span class="legend-label">Style link</span></div>
+      <div class="format-item"><svg width="20" height="6"><line x1="0" y1="3" x2="20" y2="3" stroke="#5a7b8f" stroke-width="2" stroke-dasharray="2,2"/></svg><span class="legend-label">Genre link</span></div>
+    </div>
+  `;
+
+  legend.innerHTML = genreItems + formatItems;
+}
+
+function setView(view) {
+  currentView = view;
+  document.querySelectorAll('.ctrl-btn[data-view]').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.ctrl-btn[data-view="${view}"]`).classList.add('active');
+
+  // Show/hide connection type controls (only relevant for artist view)
+  document.getElementById('conn-controls').style.display = (view === 'artist') ? 'flex' : 'none';
+
+  const W = document.getElementById('graph-container').clientWidth;
+  const H = document.getElementById('graph-container').clientHeight;
+
+  if (currentGraphData) {
+    buildView(currentGraphData, view, W, H);
+  } else {
+    const data = { artists: new Map(), labels: new Map(), connections: [], stats: {} };
+    processGraphData(data);
+    currentGraphData = data;
+    buildView(data, view, W, H);
+  }
+}
+
+function setConnType(type) {
+  currentConnType = type;
+  document.querySelectorAll('.ctrl-btn[data-conn]').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.ctrl-btn[data-conn="${type}"]`).classList.add('active');
+
+  const W = document.getElementById('graph-container').clientWidth;
+  const H = document.getElementById('graph-container').clientHeight;
+
+  if (currentGraphData) {
+    buildView(currentGraphData, currentView, W, H);
+  }
+}
+
+function processGraphData(data) {
+  const artistMap = new Map();
+  const labelMap = new Map();
+  const connections = [];
+  const ARTIST_BLOCKLIST = new Set(['various', 'various artists', 'va', 'unknown artist', 'unknown']);
+  const isBlocked = name => ARTIST_BLOCKLIST.has(name.toLowerCase().trim());
+
+  for (const release of collectionData) {
+    for (const a of release.artists) {
+      if (isBlocked(a.name)) continue;
+      if (!artistMap.has(a.name)) {
+        artistMap.set(a.name, { name: a.name, releases: [], genres: [], labels: new Set(), formats: new Set() });
+      }
+      const entry = artistMap.get(a.name);
+      entry.releases.push(release);
+      entry.genres.push(...release.genres);
+      entry.formats.add(classifyFormat(release.format));
+      release.label.forEach(l => entry.labels.add(l));
+    }
+    for (const l of release.label) {
+      if (!labelMap.has(l)) {
+        labelMap.set(l, { name: l, releases: [], artists: new Set() });
+      }
+      labelMap.get(l).releases.push(release);
+      release.artists.forEach(a => { if (!isBlocked(a.name)) labelMap.get(l).artists.add(a.name); });
+    }
+    const realArtists = release.artists.filter(a => !isBlocked(a.name));
+    if (realArtists.length > 1) {
+      for (let i = 0; i < realArtists.length; i++) {
+        for (let j = i + 1; j < realArtists.length; j++) {
+          connections.push({ source: realArtists[i].name, target: realArtists[j].name, connType: 'label', reason: `Collab: "${release.title}"` });
+        }
+      }
+    }
+  }
+
+  for (const [, lbl] of labelMap) {
+    const artists = [...lbl.artists];
+    if (artists.length > 1 && artists.length <= 30) {
+      for (let i = 0; i < Math.min(artists.length, 8); i++) {
+        for (let j = i + 1; j < Math.min(artists.length, 8); j++) {
+          connections.push({ source: artists[i], target: artists[j], connType: 'label', reason: `Label: ${lbl.name}` });
+        }
+      }
+    }
+  }
+
+  // Shared style connections
+  const styleArtists = new Map();
+  for (const [name, artist] of artistMap) {
+    const styles = [...new Set(artist.releases.flatMap(r => r.styles))];
+    for (const s of styles) {
+      if (!styleArtists.has(s)) styleArtists.set(s, new Set());
+      styleArtists.get(s).add(name);
+    }
+  }
+  for (const [style, artists] of styleArtists) {
+    const arr = [...artists];
+    if (arr.length > 1 && arr.length <= 40) {
+      for (let i = 0; i < Math.min(arr.length, 10); i++) {
+        for (let j = i + 1; j < Math.min(arr.length, 10); j++) {
+          connections.push({ source: arr[i], target: arr[j], connType: 'style', reason: `Style: ${style}` });
+        }
+      }
+    }
+  }
+
+  // Shared genre connections (hub-and-spoke)
+  buildGenreConnections(artistMap, connections);
+
+  const connKey = c => [c.source, c.target].sort().join('|||') + '|||' + c.connType;
+  const connMap = new Map();
+  for (const c of connections) {
+    const k = connKey(c);
+    if (!connMap.has(k)) connMap.set(k, { source: c.source, target: c.target, connType: c.connType, weight: 1, reasons: new Set([c.reason]) });
+    else {
+      const existing = connMap.get(k);
+      existing.weight++;
+      existing.reasons.add(c.reason);
+    }
+  }
+
+  data.artists = artistMap;
+  data.labels = labelMap;
+  data.connections = [...connMap.values()].map(c => ({ ...c, reasons: [...c.reasons] }));
+}
+
+function resetZoom() {
+  svg.transition().duration(500).call(zoom.transform, d3.zoomIdentity);
+}
+
+// Enter key on username
+document.getElementById('username').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') fetchCollection();
+});
+</script>
+</body>
+</html>
